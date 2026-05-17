@@ -1,0 +1,40 @@
+{
+  "label_classes": [
+    "Basal",
+    "Her2",
+    "LumA",
+    "LumB"
+  ],
+  "patients": 826,
+  "label_counts": {
+    "LumA": 431,
+    "LumB": 172,
+    "Basal": 149,
+    "Her2": 74
+  },
+  "summary": [
+    {
+      "model": "logistic",
+      "accuracy": 0.9018985031033224,
+      "macro_f1": 0.8947330767050617,
+      "weighted_f1": 0.9027030684661741
+    },
+    {
+      "model": "ensemble",
+      "accuracy": 0.8946403797006207,
+      "macro_f1": 0.8838263743476308,
+      "weighted_f1": 0.8954748524272805
+    },
+    {
+      "model": "deep_hybrid",
+      "accuracy": 0.8764877692588536,
+      "macro_f1": 0.8542672821376629,
+      "weighted_f1": 0.876907452675735
+    }
+  ],
+  "mean_gate_weights": {
+    "rna": 0.34119447469711306,
+    "mirna": 0.3438098907470703,
+    "rppa": 0.3149955928325653
+  }
+}
