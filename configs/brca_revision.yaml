@@ -4,6 +4,7 @@ paths:
   subtype_labels: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/Vth Sem/BTP_research/Multimodal-GNN-for-Cancer-Subtype-Clasification-main (1)/Multimodal-GNN-for-Cancer-Subtype-Clasification-main/data/cancer/brca_subtype.csv"
   tcga_dir: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA/TCGA-BRCA"
   methylation_filtered: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA_methylation_f.csv"
+  methylation_raw: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA/TCGA-BRCA/TCGA-BRCA_methylation_array.csv"
   output_dir: "C:/Users/arnav/Downloads/research/revising multi omics project/results/brca_revision_run"
 
 data:
@@ -12,11 +13,14 @@ data:
     - mirna
     - rppa
   min_non_null_fraction: 0.6
+  raw_methylation_top_cpgs: 2000
+  raw_methylation_min_non_null_fraction: 0.65
 
 features:
   rna: 1500
   mirna: 300
   rppa: 200
+  methyl: 500
 
 training:
   folds: 5
@@ -33,3 +37,14 @@ training:
 ensemble:
   logistic_weight: 0.55
   deep_weight: 0.45
+
+diablo:
+  enabled: true
+  ncomp: 2
+  design_weight: 0.1
+  distance: "centroids.dist"
+  keep_per_component:
+    rna: 60
+    mirna: 40
+    rppa: 25
+    methyl: 80

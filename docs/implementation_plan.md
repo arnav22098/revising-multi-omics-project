@@ -18,6 +18,7 @@ It combines:
 - `RNA`
 - `miRNA`
 - `RPPA`
+- optional recovered `methylation`
 
 ## Planned next modalities
 
@@ -38,7 +39,7 @@ This architecture is meant to separate three concerns:
 1. align patients across archived BRCA subtype labels and shared omics blocks
 2. build a strong classical baseline
 3. train a deep multimodal fusion network
-4. compare baseline, deep model, and probability ensemble
+4. compare baseline, deep model, `DIABLO`, and probability ensemble
 5. log modality gate weights for interpretation
 
 ## Future extension path
@@ -48,6 +49,7 @@ This architecture is meant to separate three concerns:
 - use `mixOmics::block.splsda`
 - generate subtype-aware compact omics blocks
 - feed those selected blocks into the deep fusion model
+- keep DIABLO fold-safe by fitting it only on each training split
 
 ### MRI extension
 

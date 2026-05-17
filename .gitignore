@@ -15,6 +15,10 @@ results/
 !results/brca_revision_run/*.csv
 !results/brca_revision_run/*.json
 !results/brca_revision_run/*.md
+!results/brca_revision_rna_rppa/
+!results/brca_revision_rna_rppa/*.csv
+!results/brca_revision_rna_rppa/*.json
+!results/brca_revision_rna_rppa/*.md
 
 .DS_Store
 desktop.ini

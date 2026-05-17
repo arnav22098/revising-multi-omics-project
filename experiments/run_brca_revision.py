@@ -30,7 +30,12 @@ def main():
         subtype_label_path=config["paths"]["subtype_labels"],
         tcga_dir=config["paths"]["tcga_dir"],
         filtered_methylation_path=config["paths"].get("methylation_filtered"),
+        raw_methylation_path=config["paths"].get("methylation_raw"),
         use_modalities=config["data"]["use_modalities"],
+        raw_methylation_top_cpgs=config["data"].get("raw_methylation_top_cpgs", 2000),
+        raw_methylation_min_non_null_fraction=config["data"].get(
+            "raw_methylation_min_non_null_fraction", 0.65
+        ),
     )
 
     summary_df, gate_df, payload = run_revision_experiment(modalities, labels, config)

@@ -5,6 +5,7 @@
 - recover a usable `methylation` matrix with patient alignment
 - add `CNV` from a verified source rather than the incomplete archived pointer files
 - validate whether `DIABLO`-guided feature selection beats plain supervised ANOVA filtering
+- keep the simpler `RNA + miRNA + RPPA` baseline as the honest reference point while richer modalities are added
 
 ## Imaging extension
 
