@@ -20,6 +20,7 @@ features:
   rppa: 200
 
 training:
+  repeats: 3
   folds: 5
   hidden_dim: 192
   latent_dim: 96

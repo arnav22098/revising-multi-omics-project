@@ -14,34 +14,250 @@
   },
   "summary": [
     {
-      "model": "logistic",
-      "accuracy": 0.9018985031033224,
-      "macro_f1": 0.8947330767050617,
-      "weighted_f1": 0.9027030684661741
+      "model": "ensemble",
+      "accuracy_mean": 0.9003018133138615,
+      "accuracy_std": 0.02330462091168005,
+      "accuracy_count": 15,
+      "balanced_accuracy_mean": 0.8951359790106902,
+      "balanced_accuracy_std": 0.02642856209195899,
+      "balanced_accuracy_count": 15,
+      "macro_f1_mean": 0.8917115088694667,
+      "macro_f1_std": 0.025219134525497202,
+      "macro_f1_count": 15,
+      "weighted_f1_mean": 0.900914535887831,
+      "weighted_f1_std": 0.022589330952312466,
+      "weighted_f1_count": 15,
+      "macro_precision_mean": 0.8912055520624228,
+      "macro_precision_std": 0.02562911523138043,
+      "macro_precision_count": 15,
+      "macro_recall_mean": 0.8951359790106902,
+      "macro_recall_std": 0.02642856209195899,
+      "macro_recall_count": 15,
+      "accuracy_ci95": 0.011793765400933553,
+      "balanced_accuracy_ci95": 0.013374697763925135,
+      "macro_f1_ci95": 0.012762642968340645,
+      "weighted_f1_ci95": 0.01143177873715579,
+      "macro_precision_ci95": 0.012970121831971188,
+      "macro_recall_ci95": 0.013374697763925135
     },
     {
-      "model": "ensemble",
-      "accuracy": 0.8946403797006207,
-      "macro_f1": 0.8838263743476308,
-      "weighted_f1": 0.8954748524272805
+      "model": "logistic",
+      "accuracy_mean": 0.897478398442254,
+      "accuracy_std": 0.024134060889533293,
+      "accuracy_count": 15,
+      "balanced_accuracy_mean": 0.8926074867263131,
+      "balanced_accuracy_std": 0.02691979627914395,
+      "balanced_accuracy_count": 15,
+      "macro_f1_mean": 0.8894269598211412,
+      "macro_f1_std": 0.026393461289206617,
+      "macro_f1_count": 15,
+      "weighted_f1_mean": 0.89801049218022,
+      "weighted_f1_std": 0.02314780890476585,
+      "weighted_f1_count": 15,
+      "macro_precision_mean": 0.8897730084477424,
+      "macro_precision_std": 0.028576683366994995,
+      "macro_precision_count": 15,
+      "macro_recall_mean": 0.8926074867263131,
+      "macro_recall_std": 0.02691979627914395,
+      "macro_recall_count": 15,
+      "accuracy_ci95": 0.012213519944465045,
+      "balanced_accuracy_ci95": 0.013623296562529665,
+      "macro_f1_ci95": 0.013356934306857336,
+      "weighted_f1_ci95": 0.011714407576208384,
+      "macro_precision_ci95": 0.014461797119307975,
+      "macro_recall_ci95": 0.013623296562529665
     },
     {
       "model": "deep_hybrid",
-      "accuracy": 0.8764877692588536,
-      "macro_f1": 0.8542672821376629,
-      "weighted_f1": 0.876907452675735
+      "accuracy_mean": 0.8861701350857978,
+      "accuracy_std": 0.024897197694054643,
+      "accuracy_count": 15,
+      "balanced_accuracy_mean": 0.8747569591857058,
+      "balanced_accuracy_std": 0.03806511909500987,
+      "balanced_accuracy_count": 15,
+      "macro_f1_mean": 0.8683503075538692,
+      "macro_f1_std": 0.032002748149027725,
+      "macro_f1_count": 15,
+      "weighted_f1_mean": 0.8869695559342803,
+      "weighted_f1_std": 0.024916518038775478,
+      "weighted_f1_count": 15,
+      "macro_precision_mean": 0.8669495201360607,
+      "macro_precision_std": 0.027144436718782396,
+      "macro_precision_count": 15,
+      "macro_recall_mean": 0.8747569591857058,
+      "macro_recall_std": 0.03806511909500987,
+      "macro_recall_count": 15,
+      "accuracy_ci95": 0.012599720452744158,
+      "balanced_accuracy_ci95": 0.019263608117313022,
+      "macro_f1_ci95": 0.01619562512023647,
+      "weighted_f1_ci95": 0.012609497896194805,
+      "macro_precision_ci95": 0.013736980310259307,
+      "macro_recall_ci95": 0.019263608117313022
     },
     {
       "model": "diablo",
-      "accuracy": 0.7893537787513691,
-      "macro_f1": 0.7573151445726664,
-      "weighted_f1": 0.7958572485460756
+      "accuracy_mean": 0.7873141049044663,
+      "accuracy_std": 0.029145626682274543,
+      "accuracy_count": 15,
+      "balanced_accuracy_mean": 0.7635846367416252,
+      "balanced_accuracy_std": 0.03357029142903989,
+      "balanced_accuracy_count": 15,
+      "macro_f1_mean": 0.7519827123879768,
+      "macro_f1_std": 0.03673511933331125,
+      "macro_f1_count": 15,
+      "weighted_f1_mean": 0.7935304946293441,
+      "weighted_f1_std": 0.028307899128702976,
+      "weighted_f1_count": 15,
+      "macro_precision_mean": 0.7490496955922143,
+      "macro_precision_std": 0.044221584907960014,
+      "macro_precision_count": 15,
+      "macro_recall_mean": 0.7635846367416252,
+      "macro_recall_std": 0.03357029142903989,
+      "macro_recall_count": 15,
+      "accuracy_ci95": 0.014749722162683103,
+      "balanced_accuracy_ci95": 0.016988911471914805,
+      "macro_f1_ci95": 0.01859053537211726,
+      "weighted_f1_ci95": 0.014325773527167246,
+      "macro_precision_ci95": 0.02237920968714638,
+      "macro_recall_ci95": 0.016988911471914805
     }
   ],
   "mean_gate_weights": {
-    "rna": 0.34119447469711306,
-    "mirna": 0.3438098907470703,
-    "rppa": 0.3149955928325653
+    "rna": 0.3728429635365804,
+    "mirna": 0.31998973786830903,
+    "rppa": 0.3071672668059667
   },
-  "diablo_enabled": true
+  "diablo_enabled": true,
+  "repeats": 3,
+  "folds": 5,
+  "class_metric_summary": [
+    {
+      "model": "deep_hybrid",
+      "class": "Basal",
+      "precision": 0.9661709840338872,
+      "recall": 0.9777777777777777,
+      "f1": 0.9714210999852203,
+      "support": 29.8
+    },
+    {
+      "model": "deep_hybrid",
+      "class": "Her2",
+      "precision": 0.813198664081017,
+      "recall": 0.827936507936508,
+      "f1": 0.8159924019045265,
+      "support": 14.8
+    },
+    {
+      "model": "deep_hybrid",
+      "class": "LumA",
+      "precision": 0.9330936801802362,
+      "recall": 0.9025572485075292,
+      "f1": 0.9170673780910094,
+      "support": 86.2
+    },
+    {
+      "model": "deep_hybrid",
+      "class": "LumB",
+      "precision": 0.7553347522491028,
+      "recall": 0.7907563025210085,
+      "f1": 0.7689203502347206,
+      "support": 34.4
+    },
+    {
+      "model": "diablo",
+      "class": "Basal",
+      "precision": 0.9822492805056765,
+      "recall": 0.9618390804597701,
+      "f1": 0.9715787841210184,
+      "support": 29.8
+    },
+    {
+      "model": "diablo",
+      "class": "Her2",
+      "precision": 0.5710622962635347,
+      "recall": 0.6206349206349207,
+      "f1": 0.5891271644667575,
+      "support": 14.8
+    },
+    {
+      "model": "diablo",
+      "class": "LumA",
+      "precision": 0.8874101241364208,
+      "recall": 0.8027889156197096,
+      "f1": 0.842279107385627,
+      "support": 86.2
+    },
+    {
+      "model": "diablo",
+      "class": "LumB",
+      "precision": 0.5554770814632252,
+      "recall": 0.6690756302521008,
+      "f1": 0.6049457935785046,
+      "support": 34.4
+    },
+    {
+      "model": "ensemble",
+      "class": "Basal",
+      "precision": 0.9805550920776172,
+      "recall": 0.98,
+      "f1": 0.9799920925864513,
+      "support": 29.8
+    },
+    {
+      "model": "ensemble",
+      "class": "Her2",
+      "precision": 0.8693063856221751,
+      "recall": 0.8831746031746033,
+      "f1": 0.8738343719865672,
+      "support": 14.8
+    },
+    {
+      "model": "ensemble",
+      "class": "LumA",
+      "precision": 0.9301942005778601,
+      "recall": 0.914960349282723,
+      "f1": 0.9222370373800411,
+      "support": 86.2
+    },
+    {
+      "model": "ensemble",
+      "class": "LumB",
+      "precision": 0.7847665299720387,
+      "recall": 0.8024089635854341,
+      "f1": 0.7907825335248072,
+      "support": 34.4
+    },
+    {
+      "model": "logistic",
+      "class": "Basal",
+      "precision": 0.9803400383141763,
+      "recall": 0.9755555555555555,
+      "f1": 0.9777328230362676,
+      "support": 29.8
+    },
+    {
+      "model": "logistic",
+      "class": "Her2",
+      "precision": 0.873107948982562,
+      "recall": 0.887936507936508,
+      "f1": 0.8775459242733883,
+      "support": 14.8
+    },
+    {
+      "model": "logistic",
+      "class": "LumA",
+      "precision": 0.9272429067405168,
+      "recall": 0.914220796578455,
+      "f1": 0.9202919797177174,
+      "support": 86.2
+    },
+    {
+      "model": "logistic",
+      "class": "LumB",
+      "precision": 0.7784011397537147,
+      "recall": 0.792717086834734,
+      "f1": 0.7821371122571912,
+      "support": 34.4
+    }
+  ]
 }

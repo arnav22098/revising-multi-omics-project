@@ -1,0 +1,34 @@
+{
+  "label_source": "C:\\Users\\arnav\\OneDrive\\Desktop\\myZbook\\zbookBackup\\Vth Sem\\BTP_research\\Multimodal-GNN-for-Cancer-Subtype-Clasification-main (1)\\Multimodal-GNN-for-Cancer-Subtype-Clasification-main\\data\\cancer\\brca_subtype.csv",
+  "tcga_dir": "C:\\Users\\arnav\\OneDrive\\Desktop\\myZbook\\zbookBackup\\6thSem\\BTP\\TCGA-BRCA\\TCGA-BRCA",
+  "selected_modalities": [
+    "rna",
+    "rppa"
+  ],
+  "labelled_patients": 1045,
+  "selected_cohort_patients": 840,
+  "label_counts": {
+    "LumA": 562,
+    "LumB": 209,
+    "Basal": 192,
+    "Her2": 82
+  },
+  "selected_label_counts": {
+    "LumA": 433,
+    "LumB": 177,
+    "Basal": 155,
+    "Her2": 75
+  },
+  "modality_patient_counts": {
+    "rna": 1095,
+    "mirna": 1079,
+    "rppa": 881,
+    "methyl": 791
+  },
+  "excluded_patients": 205,
+  "top_exclusion_reasons": {
+    "missing_rppa": 203,
+    "missing_rna": 1,
+    "missing_rna_rppa": 1
+  }
+}

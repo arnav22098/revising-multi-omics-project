@@ -12,6 +12,7 @@ This repository is a fresh implementation track for BRCA subtype prediction on `
 ## What is implemented
 
 - a reproducible TCGA-BRCA data loader and patient aligner
+- cohort manifest and data-provenance artifacts for each run
 - a strong logistic-regression benchmark
 - a new deep multimodal architecture: `RevisingMultiOmicsNet`
 - a real `DIABLO` benchmark path through `R/mixOmics`
@@ -27,12 +28,12 @@ The strongest reliable baseline observed so far on the archived BRCA subtype lab
 - accuracy: about `0.90`
 - macro F1: about `0.89`
 
-The current full 5-fold benchmark on `RNA + miRNA + RPPA` with `826` shared patients is:
+The current repeated benchmark on `RNA + miRNA + RPPA` with `826` shared patients uses `3 x 5-fold stratified CV` and gives:
 
-- `logistic`: accuracy `0.9019`, macro F1 `0.8947`
-- `ensemble`: accuracy `0.8946`, macro F1 `0.8838`
-- `deep_hybrid`: accuracy `0.8765`, macro F1 `0.8543`
-- `diablo`: accuracy `0.7894`, macro F1 `0.7573`
+- `ensemble`: accuracy `0.9003 +/- 0.0233`, macro F1 `0.8917 +/- 0.0252`, balanced accuracy `0.8951 +/- 0.0264`
+- `logistic`: accuracy `0.8975 +/- 0.0241`, macro F1 `0.8894 +/- 0.0264`, balanced accuracy `0.8926 +/- 0.0269`
+- `deep_hybrid`: accuracy `0.8862 +/- 0.0249`, macro F1 `0.8684 +/- 0.0320`, balanced accuracy `0.8748 +/- 0.0381`
+- `diablo`: accuracy `0.7873 +/- 0.0291`, macro F1 `0.7520 +/- 0.0367`, balanced accuracy `0.7636 +/- 0.0336`
 
 The strongest ablation I found after enabling DIABLO was a smaller `RNA + RPPA` setup, where the ensemble reached accuracy `0.9048`, but the default 3-block logistic model still held the best macro F1.
 
@@ -54,6 +55,8 @@ The strongest ablation I found after enabling DIABLO was a smaller `RNA + RPPA` 
   MRI and clinical-extension roadmap.
 - `docs/implementation_plan.md`
   Architecture rationale and rollout plan for the revised model family.
+- `results/brca_revision_run/data_provenance.md`
+  Cohort-retention summary and exclusion reasons for the default run.
 
 ## Run
 
@@ -65,5 +68,6 @@ python experiments/run_brca_revision.py --config configs/brca_revision.yaml
 
 - `mixOmics` is installed on the current machine, so the DIABLO benchmark path runs directly.
 - the current tested path uses the archived subtype labels plus shared `RNA + miRNA + RPPA` patient overlap
+- each run now writes `cohort_manifest.csv`, `cohort_summary.json`, `data_provenance.md`, fold-level predictions, class metrics, and confusion-matrix counts
 - the raw methylation loader works and recovers a `598`-patient `RNA + miRNA + RPPA + methylation` cohort, but that richer overlap currently does not beat the simpler 3-block baseline
 - future imaging support is scaffolded in code but not trained here because no MRI cohort is aligned locally yet

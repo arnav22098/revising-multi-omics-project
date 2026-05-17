@@ -11,7 +11,13 @@ import torch.nn as nn
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_recall_fscore_support,
+)
 from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
@@ -31,6 +37,8 @@ def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 def _fit_modality_pipeline(train_df, train_labels, top_k, min_non_null_fraction):
@@ -161,8 +169,7 @@ def _run_diablo_model_fold(modalities, encoded_labels, raw_labels, train_idx, te
         design_weight=config["diablo"]["design_weight"],
         distance=config["diablo"]["distance"],
     )
-    predictions = np.array(predictions, dtype=object)
-    return predictions, selected
+    return np.array(predictions, dtype=object), selected
 
 
 def _batch_from_arrays(arrays, indices, device, modality_dropout=0.0, train_mode=False):
@@ -278,121 +285,215 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
     return probabilities, predictions, gate_means
 
 
+def _collect_metric_rows(true_labels, predicted_labels, encoder, repeat_index, fold_index, model_name):
+    precision, recall, f1, support = precision_recall_fscore_support(
+        true_labels,
+        predicted_labels,
+        labels=np.arange(len(encoder.classes_)),
+        zero_division=0,
+    )
+    metrics_row = {
+        "repeat": repeat_index,
+        "fold": fold_index,
+        "model": model_name,
+        "accuracy": accuracy_score(true_labels, predicted_labels),
+        "balanced_accuracy": balanced_accuracy_score(true_labels, predicted_labels),
+        "macro_f1": f1_score(true_labels, predicted_labels, average="macro"),
+        "weighted_f1": f1_score(true_labels, predicted_labels, average="weighted"),
+        "macro_precision": float(precision.mean()),
+        "macro_recall": float(recall.mean()),
+    }
+
+    class_rows = []
+    for class_index, class_name in enumerate(encoder.classes_):
+        class_rows.append(
+            {
+                "repeat": repeat_index,
+                "fold": fold_index,
+                "model": model_name,
+                "class": class_name,
+                "precision": float(precision[class_index]),
+                "recall": float(recall[class_index]),
+                "f1": float(f1[class_index]),
+                "support": int(support[class_index]),
+            }
+        )
+    return metrics_row, class_rows
+
+
+def _summary_with_uncertainty(folds_df):
+    metric_columns = [
+        "accuracy",
+        "balanced_accuracy",
+        "macro_f1",
+        "weighted_f1",
+        "macro_precision",
+        "macro_recall",
+    ]
+    summary = folds_df.groupby("model")[metric_columns].agg(["mean", "std", "count"]).reset_index()
+    summary.columns = [
+        "model" if column[0] == "model" else f"{column[0]}_{column[1]}"
+        for column in summary.columns.to_flat_index()
+    ]
+    for metric in metric_columns:
+        summary[f"{metric}_std"] = summary[f"{metric}_std"].fillna(0.0)
+        summary[f"{metric}_ci95"] = (
+            1.96
+            * summary[f"{metric}_std"]
+            / np.sqrt(summary[f"{metric}_count"].clip(lower=1))
+        )
+    return summary.sort_values(["macro_f1_mean", "balanced_accuracy_mean"], ascending=False)
+
+
 def run_revision_experiment(modalities, labels, config):
-    set_seed(config["seed"])
     output_dir = Path(config["paths"]["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
 
     encoder = LabelEncoder()
     raw_y = labels.astype(str).to_numpy()
     y = encoder.fit_transform(labels.to_numpy())
-    splitter = StratifiedKFold(
-        n_splits=config["training"]["folds"],
-        shuffle=True,
-        random_state=config["seed"],
-    )
 
     rows = []
     gate_rows = []
     diablo_rows = []
+    class_rows = []
+    prediction_rows = []
     use_diablo = config.get("diablo", {}).get("enabled", False) and diablo_available()
+    repeats = int(config["training"].get("repeats", 1))
 
-    for fold, (train_idx, test_idx) in enumerate(splitter.split(np.zeros(len(y)), y), start=1):
-        logistic_probs, logistic_pred = _run_logistic_fold(
-            modalities=modalities,
-            labels=y,
-            train_idx=train_idx,
-            test_idx=test_idx,
-            feature_ks=config["features"],
-            min_non_null_fraction=config["data"]["min_non_null_fraction"],
+    for repeat_index in range(1, repeats + 1):
+        splitter = StratifiedKFold(
+            n_splits=config["training"]["folds"],
+            shuffle=True,
+            random_state=config["seed"] + repeat_index - 1,
         )
-        deep_probs, deep_pred, gate_means = _run_deep_fold(
-            modalities=modalities,
-            labels=y,
-            train_idx=train_idx,
-            test_idx=test_idx,
-            config=config,
-        )
-        diablo_pred = None
-        diablo_selected = None
-        if use_diablo:
-            diablo_pred, diablo_selected = _run_diablo_model_fold(
+        for fold_index, (train_idx, test_idx) in enumerate(
+            splitter.split(np.zeros(len(y)), y), start=1
+        ):
+            fold_seed = config["seed"] + (repeat_index - 1) * 100 + fold_index
+            set_seed(fold_seed)
+
+            logistic_probs, logistic_pred = _run_logistic_fold(
                 modalities=modalities,
-                encoded_labels=y,
-                raw_labels=raw_y,
+                labels=y,
+                train_idx=train_idx,
+                test_idx=test_idx,
+                feature_ks=config["features"],
+                min_non_null_fraction=config["data"]["min_non_null_fraction"],
+            )
+            deep_probs, deep_pred, gate_means = _run_deep_fold(
+                modalities=modalities,
+                labels=y,
                 train_idx=train_idx,
                 test_idx=test_idx,
                 config=config,
             )
-
-        ensemble_probs = (
-            config["ensemble"]["logistic_weight"] * logistic_probs
-            + config["ensemble"]["deep_weight"] * deep_probs
-        )
-        ensemble_pred = ensemble_probs.argmax(axis=1)
-
-        fold_labels = y[test_idx]
-        model_rows = [
-            {
-                "fold": fold,
-                "model": "logistic",
-                "accuracy": accuracy_score(fold_labels, logistic_pred),
-                "macro_f1": f1_score(fold_labels, logistic_pred, average="macro"),
-                "weighted_f1": f1_score(fold_labels, logistic_pred, average="weighted"),
-            },
-            {
-                "fold": fold,
-                "model": "deep_hybrid",
-                "accuracy": accuracy_score(fold_labels, deep_pred),
-                "macro_f1": f1_score(fold_labels, deep_pred, average="macro"),
-                "weighted_f1": f1_score(fold_labels, deep_pred, average="weighted"),
-            },
-            {
-                "fold": fold,
-                "model": "ensemble",
-                "accuracy": accuracy_score(fold_labels, ensemble_pred),
-                "macro_f1": f1_score(fold_labels, ensemble_pred, average="macro"),
-                "weighted_f1": f1_score(fold_labels, ensemble_pred, average="weighted"),
-            },
-        ]
-        if diablo_pred is not None:
-            diablo_pred_encoded = encoder.transform(diablo_pred)
-            model_rows.append(
-                {
-                    "fold": fold,
-                    "model": "diablo",
-                    "accuracy": accuracy_score(fold_labels, diablo_pred_encoded),
-                    "macro_f1": f1_score(fold_labels, diablo_pred_encoded, average="macro"),
-                    "weighted_f1": f1_score(fold_labels, diablo_pred_encoded, average="weighted"),
-                }
+            ensemble_probs = (
+                config["ensemble"]["logistic_weight"] * logistic_probs
+                + config["ensemble"]["deep_weight"] * deep_probs
             )
-            for block_name, features in diablo_selected.items():
-                for feature in features:
-                    diablo_rows.append(
+            ensemble_pred = ensemble_probs.argmax(axis=1)
+
+            model_predictions = {
+                "logistic": logistic_pred,
+                "deep_hybrid": deep_pred,
+                "ensemble": ensemble_pred,
+            }
+            if use_diablo:
+                diablo_pred, diablo_selected = _run_diablo_model_fold(
+                    modalities=modalities,
+                    encoded_labels=y,
+                    raw_labels=raw_y,
+                    train_idx=train_idx,
+                    test_idx=test_idx,
+                    config=config,
+                )
+                model_predictions["diablo"] = encoder.transform(diablo_pred)
+                for block_name, features in diablo_selected.items():
+                    for feature in features:
+                        diablo_rows.append(
+                            {
+                                "repeat": repeat_index,
+                                "fold": fold_index,
+                                "block": block_name,
+                                "feature": feature,
+                            }
+                        )
+
+            true_fold_labels = y[test_idx]
+            true_fold_names = encoder.inverse_transform(true_fold_labels)
+            for model_name, predicted_labels in model_predictions.items():
+                metric_row, model_class_rows = _collect_metric_rows(
+                    true_fold_labels,
+                    predicted_labels,
+                    encoder,
+                    repeat_index,
+                    fold_index,
+                    model_name,
+                )
+                rows.append(metric_row)
+                class_rows.extend(model_class_rows)
+                predicted_names = encoder.inverse_transform(predicted_labels)
+                for patient_id, true_name, predicted_name in zip(
+                    labels.index[test_idx], true_fold_names, predicted_names
+                ):
+                    prediction_rows.append(
                         {
-                            "fold": fold,
-                            "block": block_name,
-                            "feature": feature,
+                            "repeat": repeat_index,
+                            "fold": fold_index,
+                            "model": model_name,
+                            "patient": patient_id,
+                            "true_label": true_name,
+                            "predicted_label": predicted_name,
                         }
                     )
 
-        rows.extend(
-            model_rows
-        )
-        gate_rows.append({"fold": fold, **{name: weight for name, weight in zip(modalities.keys(), gate_means)}})
+            gate_rows.append(
+                {
+                    "repeat": repeat_index,
+                    "fold": fold_index,
+                    **{name: weight for name, weight in zip(modalities.keys(), gate_means)},
+                }
+            )
 
     folds_df = pd.DataFrame(rows)
     gate_df = pd.DataFrame(gate_rows)
     diablo_df = pd.DataFrame(diablo_rows)
-    summary_df = (
-        folds_df.groupby("model", as_index=False)[["accuracy", "macro_f1", "weighted_f1"]]
+    class_df = pd.DataFrame(class_rows)
+    predictions_df = pd.DataFrame(prediction_rows)
+    summary_df = _summary_with_uncertainty(folds_df)
+    class_summary_df = (
+        class_df.groupby(["model", "class"], as_index=False)[["precision", "recall", "f1", "support"]]
         .mean()
-        .sort_values(["macro_f1", "accuracy"], ascending=False)
+        .sort_values(["model", "class"])
     )
+
+    confusion_rows = []
+    for model_name, model_predictions_df in predictions_df.groupby("model"):
+        matrix = confusion_matrix(
+            model_predictions_df["true_label"],
+            model_predictions_df["predicted_label"],
+            labels=encoder.classes_,
+        )
+        for true_index, true_label in enumerate(encoder.classes_):
+            for pred_index, pred_label in enumerate(encoder.classes_):
+                confusion_rows.append(
+                    {
+                        "model": model_name,
+                        "true_label": true_label,
+                        "predicted_label": pred_label,
+                        "count": int(matrix[true_index, pred_index]),
+                    }
+                )
+    confusion_df = pd.DataFrame(confusion_rows)
 
     folds_df.to_csv(output_dir / "fold_metrics.csv", index=False)
     summary_df.to_csv(output_dir / "summary_metrics.csv", index=False)
     gate_df.to_csv(output_dir / "gate_weights.csv", index=False)
+    class_df.to_csv(output_dir / "class_metrics_by_fold.csv", index=False)
+    class_summary_df.to_csv(output_dir / "class_metrics_summary.csv", index=False)
+    predictions_df.to_csv(output_dir / "fold_predictions.csv", index=False)
+    confusion_df.to_csv(output_dir / "confusion_matrix_counts.csv", index=False)
     if not diablo_df.empty:
         diablo_df.to_csv(output_dir / "diablo_selected_features.csv", index=False)
 
@@ -401,8 +502,11 @@ def run_revision_experiment(modalities, labels, config):
         "patients": int(len(labels)),
         "label_counts": labels.value_counts().to_dict(),
         "summary": summary_df.to_dict(orient="records"),
-        "mean_gate_weights": gate_df.drop(columns=["fold"]).mean().to_dict(),
+        "mean_gate_weights": gate_df.drop(columns=["repeat", "fold"]).mean().to_dict(),
         "diablo_enabled": use_diablo,
+        "repeats": repeats,
+        "folds": int(config["training"]["folds"]),
+        "class_metric_summary": class_summary_df.to_dict(orient="records"),
     }
     with (output_dir / "summary.json").open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)

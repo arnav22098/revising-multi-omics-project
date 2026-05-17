@@ -37,10 +37,11 @@ This architecture is meant to separate three concerns:
 ## Current tested pipeline
 
 1. align patients across archived BRCA subtype labels and shared omics blocks
-2. build a strong classical baseline
-3. train a deep multimodal fusion network
-4. compare baseline, deep model, `DIABLO`, and probability ensemble
-5. log modality gate weights for interpretation
+2. write a cohort manifest and provenance summary for the chosen modality set
+3. build a strong classical baseline
+4. train a deep multimodal fusion network
+5. compare baseline, deep model, `DIABLO`, and probability ensemble under repeated stratified CV
+6. log modality gate weights, fold predictions, class metrics, and confusion counts for interpretation
 
 ## Future extension path
 
