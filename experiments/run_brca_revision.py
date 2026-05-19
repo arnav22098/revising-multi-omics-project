@@ -94,6 +94,7 @@ def main():
         f"- label counts: `{payload['label_counts']}`",
         f"- DIABLO status: {explain_diablo_status()}",
         f"- repeated CV protocol: `{config['training']['repeats']} x {config['training']['folds']}-fold stratified CV`",
+        f"- evaluated variants: `{payload['evaluated_variants']}`",
         "",
         "## Summary",
     ]
@@ -107,9 +108,10 @@ def main():
         [
             "",
             "## Mean gate weights",
-            f"- `{gate_df.drop(columns=['repeat', 'fold']).mean().to_dict()}`",
         ]
     )
+    for model_name, gate_weights in payload["mean_gate_weights"].items():
+        report_lines.append(f"- `{model_name}`: `{gate_weights}`")
     (output_dir / "run_report.md").write_text("\n".join(report_lines), encoding="utf-8")
 
     print(summary_df.to_string(index=False))

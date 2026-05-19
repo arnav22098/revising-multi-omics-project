@@ -22,15 +22,14 @@ from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
 from revising_multiomics.diablo import diablo_available, run_diablo_fold
-from revising_multiomics.models import RevisingMultiOmicsNet
+from revising_multiomics.models import build_fusion_model
 
 
 @dataclass
-class FoldArtifacts:
-    train_modalities: dict[str, np.ndarray]
-    val_modalities: dict[str, np.ndarray]
-    test_modalities: dict[str, np.ndarray]
-    input_dims: dict[str, int]
+class FrameArtifacts:
+    train_frames: dict[str, pd.DataFrame]
+    val_frames: dict[str, pd.DataFrame]
+    test_frames: dict[str, pd.DataFrame]
 
 
 def set_seed(seed: int) -> None:
@@ -78,12 +77,18 @@ def _transform_modality(eval_df, fitted):
     return eval_array.astype(np.float32)
 
 
-def _make_fold_artifacts(modalities, labels, train_idx, val_idx, test_idx, feature_ks, min_non_null_fraction):
-    train_modalities = {}
-    val_modalities = {}
-    test_modalities = {}
-    input_dims = {}
-
+def _prepare_frame_artifacts(
+    modalities,
+    labels,
+    train_idx,
+    val_idx,
+    test_idx,
+    feature_ks,
+    min_non_null_fraction,
+):
+    train_frames = {}
+    val_frames = {}
+    test_frames = {}
     for modality_name, modality_df in modalities.items():
         fitted = _fit_modality_pipeline(
             modality_df.iloc[train_idx],
@@ -91,12 +96,38 @@ def _make_fold_artifacts(modalities, labels, train_idx, val_idx, test_idx, featu
             feature_ks[modality_name],
             min_non_null_fraction,
         )
-        train_modalities[modality_name] = fitted["train_array"]
-        val_modalities[modality_name] = _transform_modality(modality_df.iloc[val_idx], fitted)
-        test_modalities[modality_name] = _transform_modality(modality_df.iloc[test_idx], fitted)
-        input_dims[modality_name] = fitted["train_array"].shape[1]
+        columns = fitted["selected_columns"]
+        train_frames[modality_name] = pd.DataFrame(
+            fitted["train_array"],
+            index=modality_df.iloc[train_idx].index,
+            columns=columns,
+        )
+        val_frames[modality_name] = pd.DataFrame(
+            _transform_modality(modality_df.iloc[val_idx], fitted),
+            index=modality_df.iloc[val_idx].index,
+            columns=columns,
+        )
+        test_frames[modality_name] = pd.DataFrame(
+            _transform_modality(modality_df.iloc[test_idx], fitted),
+            index=modality_df.iloc[test_idx].index,
+            columns=columns,
+        )
+    return FrameArtifacts(train_frames=train_frames, val_frames=val_frames, test_frames=test_frames)
 
-    return FoldArtifacts(train_modalities, val_modalities, test_modalities, input_dims)
+
+def _frames_to_arrays(frames: dict[str, pd.DataFrame]):
+    arrays = {name: frame.to_numpy(dtype=np.float32, copy=True) for name, frame in frames.items()}
+    input_dims = {name: array.shape[1] for name, array in arrays.items()}
+    return arrays, input_dims
+
+
+def _subset_frames(frames: dict[str, pd.DataFrame], selected_features: dict[str, list[str]]):
+    filtered = {}
+    for modality_name, frame in frames.items():
+        requested = selected_features.get(modality_name, [])
+        keep_columns = [column for column in frame.columns if column in requested]
+        filtered[modality_name] = frame.loc[:, keep_columns] if keep_columns else frame
+    return filtered
 
 
 def _run_logistic_fold(modalities, labels, train_idx, test_idx, feature_ks, min_non_null_fraction):
@@ -126,43 +157,19 @@ def _run_logistic_fold(modalities, labels, train_idx, test_idx, feature_ks, min_
     return probabilities, predictions
 
 
-def _prepare_diablo_blocks(modalities, labels, train_idx, test_idx, feature_ks, min_non_null_fraction):
-    train_blocks = {}
-    test_blocks = {}
-
-    for modality_name, modality_df in modalities.items():
-        fitted = _fit_modality_pipeline(
-            modality_df.iloc[train_idx],
-            labels[train_idx],
-            feature_ks[modality_name],
-            min_non_null_fraction,
-        )
-        train_blocks[modality_name] = pd.DataFrame(
-            fitted["train_array"],
-            index=modalities[modality_name].iloc[train_idx].index,
-            columns=fitted["selected_columns"],
-        )
-        test_blocks[modality_name] = pd.DataFrame(
-            _transform_modality(modality_df.iloc[test_idx], fitted),
-            index=modalities[modality_name].iloc[test_idx].index,
-            columns=fitted["selected_columns"],
-        )
-
-    return train_blocks, test_blocks
-
-
 def _run_diablo_model_fold(modalities, encoded_labels, raw_labels, train_idx, test_idx, config):
-    train_blocks, test_blocks = _prepare_diablo_blocks(
+    frame_artifacts = _prepare_frame_artifacts(
         modalities=modalities,
         labels=encoded_labels,
         train_idx=train_idx,
+        val_idx=test_idx,
         test_idx=test_idx,
         feature_ks=config["features"],
         min_non_null_fraction=config["data"]["min_non_null_fraction"],
     )
     predictions, selected = run_diablo_fold(
-        train_blocks=train_blocks,
-        test_blocks=test_blocks,
+        train_blocks=frame_artifacts.train_frames,
+        test_blocks=frame_artifacts.test_frames,
         train_labels=raw_labels[train_idx].tolist(),
         ncomp=config["diablo"]["ncomp"],
         keep_per_component=config["diablo"]["keep_per_component"],
@@ -170,6 +177,19 @@ def _run_diablo_model_fold(modalities, encoded_labels, raw_labels, train_idx, te
         distance=config["diablo"]["distance"],
     )
     return np.array(predictions, dtype=object), selected
+
+
+def _run_diablo_feature_selection(train_frames, val_frames, raw_train_labels, config):
+    _, selected = run_diablo_fold(
+        train_blocks=train_frames,
+        test_blocks=val_frames,
+        train_labels=raw_train_labels,
+        ncomp=config["diablo"]["ncomp"],
+        keep_per_component=config["diablo"]["keep_per_component"],
+        design_weight=config["diablo"]["design_weight"],
+        distance=config["diablo"]["distance"],
+    )
+    return selected
 
 
 def _batch_from_arrays(arrays, indices, device, modality_dropout=0.0, train_mode=False):
@@ -183,7 +203,7 @@ def _batch_from_arrays(arrays, indices, device, modality_dropout=0.0, train_mode
     return batch
 
 
-def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
+def _run_fusion_fold(modalities, labels, raw_labels, train_idx, test_idx, config, model_name):
     train_labels = labels[train_idx]
     inner = StratifiedShuffleSplit(
         n_splits=1,
@@ -194,7 +214,7 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
     actual_train_idx = train_idx[inner_train]
     actual_val_idx = train_idx[inner_val]
 
-    artifacts = _make_fold_artifacts(
+    frame_artifacts = _prepare_frame_artifacts(
         modalities=modalities,
         labels=labels,
         train_idx=actual_train_idx,
@@ -204,13 +224,37 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
         min_non_null_fraction=config["data"]["min_non_null_fraction"],
     )
 
+    diablo_selected_features = None
+    if model_name == "diablo_guided_gated":
+        diablo_selected_features = _run_diablo_feature_selection(
+            train_frames=frame_artifacts.train_frames,
+            val_frames=frame_artifacts.val_frames,
+            raw_train_labels=raw_labels[actual_train_idx].tolist(),
+            config=config,
+        )
+        train_frames = _subset_frames(frame_artifacts.train_frames, diablo_selected_features)
+        val_frames = _subset_frames(frame_artifacts.val_frames, diablo_selected_features)
+        test_frames = _subset_frames(frame_artifacts.test_frames, diablo_selected_features)
+    else:
+        train_frames = frame_artifacts.train_frames
+        val_frames = frame_artifacts.val_frames
+        test_frames = frame_artifacts.test_frames
+
+    train_arrays, input_dims = _frames_to_arrays(train_frames)
+    val_arrays, _ = _frames_to_arrays(val_frames)
+    test_arrays, _ = _frames_to_arrays(test_frames)
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = RevisingMultiOmicsNet(
-        input_dims=artifacts.input_dims,
+    model = build_fusion_model(
+        model_name=model_name,
+        input_dims=input_dims,
         hidden_dim=config["training"]["hidden_dim"],
         latent_dim=config["training"]["latent_dim"],
         num_classes=len(np.unique(labels)),
         dropout=config["training"]["dropout"],
+        attention_heads=config["model"].get("attention_heads", 4),
+        attention_layers=config["model"].get("attention_layers", 1),
+        enable_future_mri=config["model"].get("enable_future_mri", True),
     ).to(device)
 
     class_counts = np.bincount(labels[actual_train_idx])
@@ -238,7 +282,7 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
         for start in range(0, len(permutation), batch_size):
             batch_indices = permutation[start : start + batch_size]
             batch = _batch_from_arrays(
-                artifacts.train_modalities,
+                train_arrays,
                 batch_indices.numpy(),
                 device,
                 modality_dropout=config["training"]["modality_dropout"],
@@ -255,7 +299,7 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
         with torch.no_grad():
             val_batch = {
                 name: torch.tensor(array, dtype=torch.float32, device=device)
-                for name, array in artifacts.val_modalities.items()
+                for name, array in val_arrays.items()
             }
             val_logits, _ = model(val_batch)
             val_predictions = val_logits.argmax(dim=1).cpu().numpy()
@@ -275,14 +319,14 @@ def _run_deep_fold(modalities, labels, train_idx, test_idx, config):
     with torch.no_grad():
         test_batch = {
             name: torch.tensor(array, dtype=torch.float32, device=device)
-            for name, array in artifacts.test_modalities.items()
+            for name, array in test_arrays.items()
         }
         test_logits, gate_weights = model(test_batch)
         probabilities = torch.softmax(test_logits, dim=1).cpu().numpy()
         predictions = probabilities.argmax(axis=1)
         gate_means = gate_weights.mean(dim=0).cpu().numpy().tolist()
 
-    return probabilities, predictions, gate_means
+    return probabilities, predictions, gate_means, diablo_selected_features
 
 
 def _collect_metric_rows(true_labels, predicted_labels, encoder, repeat_index, fold_index, model_name):
@@ -360,6 +404,15 @@ def run_revision_experiment(modalities, labels, config):
     prediction_rows = []
     use_diablo = config.get("diablo", {}).get("enabled", False) and diablo_available()
     repeats = int(config["training"].get("repeats", 1))
+    requested_variants = config["training"].get(
+        "model_variants",
+        ["gated_fusion", "cross_attention_fusion", "diablo_guided_gated"],
+    )
+    deep_variants = [
+        model_name
+        for model_name in requested_variants
+        if model_name != "diablo_guided_gated" or use_diablo
+    ]
 
     for repeat_index in range(1, repeats + 1):
         splitter = StratifiedKFold(
@@ -381,26 +434,49 @@ def run_revision_experiment(modalities, labels, config):
                 feature_ks=config["features"],
                 min_non_null_fraction=config["data"]["min_non_null_fraction"],
             )
-            deep_probs, deep_pred, gate_means = _run_deep_fold(
-                modalities=modalities,
-                labels=y,
-                train_idx=train_idx,
-                test_idx=test_idx,
-                config=config,
-            )
-            ensemble_probs = (
-                config["ensemble"]["logistic_weight"] * logistic_probs
-                + config["ensemble"]["deep_weight"] * deep_probs
-            )
-            ensemble_pred = ensemble_probs.argmax(axis=1)
 
-            model_predictions = {
-                "logistic": logistic_pred,
-                "deep_hybrid": deep_pred,
-                "ensemble": ensemble_pred,
-            }
+            model_predictions = {"logistic": logistic_pred}
+            probability_predictions = {"logistic": logistic_probs}
+            gate_weights_by_model = {}
+
+            for model_name in deep_variants:
+                deep_probs, deep_pred, gate_means, diablo_selected_features = _run_fusion_fold(
+                    modalities=modalities,
+                    labels=y,
+                    raw_labels=raw_y,
+                    train_idx=train_idx,
+                    test_idx=test_idx,
+                    config=config,
+                    model_name=model_name,
+                )
+                model_predictions[model_name] = deep_pred
+                probability_predictions[model_name] = deep_probs
+                gate_weights_by_model[model_name] = gate_means
+
+                if diablo_selected_features:
+                    for block_name, features in diablo_selected_features.items():
+                        for feature in features:
+                            diablo_rows.append(
+                                {
+                                    "repeat": repeat_index,
+                                    "fold": fold_index,
+                                    "model": model_name,
+                                    "block": block_name,
+                                    "feature": feature,
+                                }
+                            )
+
+                if config.get("ensemble", {}).get("enabled", True):
+                    ensemble_name = f"ensemble_{model_name}"
+                    ensemble_probs = (
+                        config["ensemble"]["logistic_weight"] * logistic_probs
+                        + config["ensemble"]["deep_weight"] * deep_probs
+                    )
+                    model_predictions[ensemble_name] = ensemble_probs.argmax(axis=1)
+                    probability_predictions[ensemble_name] = ensemble_probs
+
             if use_diablo:
-                diablo_pred, diablo_selected = _run_diablo_model_fold(
+                diablo_pred, selected = _run_diablo_model_fold(
                     modalities=modalities,
                     encoded_labels=y,
                     raw_labels=raw_y,
@@ -409,12 +485,13 @@ def run_revision_experiment(modalities, labels, config):
                     config=config,
                 )
                 model_predictions["diablo"] = encoder.transform(diablo_pred)
-                for block_name, features in diablo_selected.items():
+                for block_name, features in selected.items():
                     for feature in features:
                         diablo_rows.append(
                             {
                                 "repeat": repeat_index,
                                 "fold": fold_index,
+                                "model": "diablo",
                                 "block": block_name,
                                 "feature": feature,
                             }
@@ -448,13 +525,18 @@ def run_revision_experiment(modalities, labels, config):
                         }
                     )
 
-            gate_rows.append(
-                {
-                    "repeat": repeat_index,
-                    "fold": fold_index,
-                    **{name: weight for name, weight in zip(modalities.keys(), gate_means)},
-                }
-            )
+            for model_name, gate_means in gate_weights_by_model.items():
+                gate_rows.append(
+                    {
+                        "repeat": repeat_index,
+                        "fold": fold_index,
+                        "model": model_name,
+                        **{
+                            name: weight
+                            for name, weight in zip(modalities.keys(), gate_means)
+                        },
+                    }
+                )
 
     folds_df = pd.DataFrame(rows)
     gate_df = pd.DataFrame(gate_rows)
@@ -497,16 +579,24 @@ def run_revision_experiment(modalities, labels, config):
     if not diablo_df.empty:
         diablo_df.to_csv(output_dir / "diablo_selected_features.csv", index=False)
 
+    mean_gate_weights = {}
+    if not gate_df.empty:
+        for model_name, model_gate_df in gate_df.groupby("model"):
+            mean_gate_weights[model_name] = (
+                model_gate_df.drop(columns=["repeat", "fold", "model"]).mean().to_dict()
+            )
+
     payload = {
         "label_classes": encoder.classes_.tolist(),
         "patients": int(len(labels)),
         "label_counts": labels.value_counts().to_dict(),
         "summary": summary_df.to_dict(orient="records"),
-        "mean_gate_weights": gate_df.drop(columns=["repeat", "fold"]).mean().to_dict(),
+        "mean_gate_weights": mean_gate_weights,
         "diablo_enabled": use_diablo,
         "repeats": repeats,
         "folds": int(config["training"]["folds"]),
         "class_metric_summary": class_summary_df.to_dict(orient="records"),
+        "evaluated_variants": list(summary_df["model"]),
     }
     with (output_dir / "summary.json").open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)

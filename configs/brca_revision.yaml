@@ -25,6 +25,10 @@ features:
 training:
   repeats: 3
   folds: 5
+  model_variants:
+    - gated_fusion
+    - cross_attention_fusion
+    - diablo_guided_gated
   hidden_dim: 192
   latent_dim: 96
   dropout: 0.25
@@ -36,8 +40,14 @@ training:
   modality_dropout: 0.15
 
 ensemble:
+  enabled: true
   logistic_weight: 0.55
   deep_weight: 0.45
+
+model:
+  attention_heads: 4
+  attention_layers: 1
+  enable_future_mri: true
 
 diablo:
   enabled: true
