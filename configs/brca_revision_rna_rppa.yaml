@@ -1,0 +1,56 @@
+seed: 42
+
+paths:
+  subtype_labels: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/Vth Sem/BTP_research/Multimodal-GNN-for-Cancer-Subtype-Clasification-main (1)/Multimodal-GNN-for-Cancer-Subtype-Clasification-main/data/cancer/brca_subtype.csv"
+  tcga_dir: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA/TCGA-BRCA"
+  methylation_filtered: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA_methylation_f.csv"
+  methylation_raw: "C:/Users/arnav/OneDrive/Desktop/myZbook/zbookBackup/6thSem/BTP/TCGA-BRCA/TCGA-BRCA/TCGA-BRCA_methylation_array.csv"
+  output_dir: "C:/Users/arnav/Downloads/research/revising multi omics project/results/brca_revision_rna_rppa"
+
+data:
+  use_modalities:
+    - rna
+    - rppa
+  min_non_null_fraction: 0.6
+  raw_methylation_top_cpgs: 2000
+  raw_methylation_min_non_null_fraction: 0.65
+
+features:
+  rna: 1500
+  rppa: 200
+
+training:
+  repeats: 3
+  folds: 5
+  model_variants:
+    - gated_fusion
+    - cross_attention_fusion
+    - diablo_guided_gated
+  hidden_dim: 192
+  latent_dim: 96
+  dropout: 0.25
+  batch_size: 32
+  epochs: 100
+  patience: 18
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  modality_dropout: 0.15
+
+ensemble:
+  enabled: true
+  logistic_weight: 0.55
+  deep_weight: 0.45
+
+model:
+  attention_heads: 4
+  attention_layers: 1
+  enable_future_mri: true
+
+diablo:
+  enabled: true
+  ncomp: 2
+  design_weight: 0.1
+  distance: "centroids.dist"
+  keep_per_component:
+    rna: 60
+    rppa: 25

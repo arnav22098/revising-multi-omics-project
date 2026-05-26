@@ -1,3 +1,15 @@
-from .revising_net import FutureMRIEncoder, RevisingMultiOmicsNet
+from .revising_net import (
+    CrossAttentionFusionNet,
+    FutureMRIEncoder,
+    GatedFusionNet,
+    RevisingMultiOmicsNet,
+    build_fusion_model,
+)
 
-__all__ = ["FutureMRIEncoder", "RevisingMultiOmicsNet"]
+__all__ = [
+    "CrossAttentionFusionNet",
+    "FutureMRIEncoder",
+    "GatedFusionNet",
+    "RevisingMultiOmicsNet",
+    "build_fusion_model",
+]
